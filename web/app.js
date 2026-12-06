@@ -2959,6 +2959,9 @@ async function clearOffline() {
 
 let announced = false;
 function updateReady(text = "A new version of Negs is ready.") {
+  // Nothing open to lose: take the new version now, so a returning visitor
+  // doesn't keep the old interface until they find the Reload link.
+  if (!photo) return $("update-reload").click();
   text = tr(text);
   $("update-text").textContent = text;
   $("update").hidden = false;
