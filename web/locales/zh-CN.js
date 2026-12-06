@@ -762,4 +762,12 @@ window.NEGS_I18N.dict = {
     "相对匹配亮度的增减，以挡为单位。随胶片、相纸或预设改变匹配时，它会保留。",
   "Brightens or darkens the scene before the film, in stops. Unlike Negative exposure, the print doesn’t make up for it.":
     "在胶片之前提亮或压暗场景，以挡为单位。与负片曝光不同，放印不会将其补偿回来。",
+  "Film and paper":
+    "胶片与相纸",
+  "Resize the film and paper sidebar":
+    "调整胶片与相纸侧栏宽度",
+  "Resize the sidebar":
+    "调整侧栏宽度",
+  "Drag to resize; double-click to reset":
+    "拖动调整宽度；双击恢复默认",
 };

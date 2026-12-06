@@ -762,4 +762,12 @@ window.NEGS_I18N.dict = {
     "Sáng hơn hoặc tối hơn mức khớp, tính bằng stop. Giá trị giữ nguyên khi mức khớp thay đổi theo phim, giấy in hay preset.",
   "Brightens or darkens the scene before the film, in stops. Unlike Negative exposure, the print doesn’t make up for it.":
     "Làm sáng hoặc tối cảnh trước khi vào phim, tính bằng stop. Khác với Phơi sáng âm bản, bản in không bù lại.",
+  "Film and paper":
+    "Phim và giấy in",
+  "Resize the film and paper sidebar":
+    "Đổi độ rộng thanh phim và giấy in",
+  "Resize the sidebar":
+    "Đổi độ rộng thanh bên",
+  "Drag to resize; double-click to reset":
+    "Kéo để đổi độ rộng; nhấp đúp để đặt lại",
 };

@@ -39,7 +39,7 @@
   html, body { height: 100%; }
   body { margin: 0; background: var(--bg); color: var(--fg); font: 13px/1.4 system-ui, sans-serif; overscroll-behavior: none; -webkit-text-size-adjust: 100%; }
   button, select, input { font: inherit; color: inherit; }
-  .app { display: grid; grid-template-columns: minmax(0, 1fr) 320px; height: 100%; height: 100dvh; }
+  .app { display: grid; grid-template-columns: minmax(0, 1fr) var(--right, 320px); height: 100%; height: 100dvh; }
 
   /* Viewport. Pinch and drag on the photograph are the page's, not the
      browser's: they zoom and pan it (view.js). The canvases fill the stage,
@@ -128,8 +128,29 @@
   #crop-custom { display: flex; gap: 8px; align-items: center; }
   .crop-angle-head { display: flex; align-items: center; justify-content: space-between; }
 
+  /* Wide screens: film and paper get a sidebar of their own, left of the
+     photograph (app.js place). Both sidebars are dragged wider or narrower
+     from their inner edges (app.js sizer). */
+  .app.split { grid-template-columns: var(--left, 300px) minmax(0, 1fr) var(--right, 320px); }
+  .stocks-side { display: none; }
+  .app.split .stocks-side { display: flex; flex-direction: column; position: relative; min-height: 0; background: var(--panel);
+    border-right: 1px solid var(--line); touch-action: manipulation; user-select: none; -webkit-user-select: none; padding-left: env(safe-area-inset-left); }
+  .stocks-side > .stock { display: flex; flex-direction: column; flex: 1; min-height: 0; overflow-y: auto; border-bottom: 0; }
+  /* The open grid fills the column, so the other fold's title stays in view. */
+  .stocks-side > .stock > * { flex: none; }
+  .stocks-side .stock-fold[open] { display: flex; flex-direction: column; flex: 1; min-height: 0; }
+  .stocks-side .stock-fold[open]::details-content { display: flex; flex-direction: column; flex: 1; min-height: 0; }
+  .stocks-side .stock-scroll { flex: 1; min-height: 0; overflow-y: auto; overscroll-behavior: contain; margin-right: -8px; padding-right: 8px; }
+  .stocks-side.cropping > .stock { visibility: hidden; }
+  .resizer { display: none; position: absolute; top: 0; bottom: 0; z-index: 5; width: 9px; cursor: col-resize; touch-action: none; }
+  .resizer::after { content: ""; position: absolute; top: 0; bottom: 0; left: 4px; width: 1px; background: transparent; transition: background .15s; }
+  .resizer:hover::after, .resizer:focus-visible::after, .resizer.dragging::after { background: var(--accent); width: 2px; left: 3px; }
+  .resizer:focus-visible { outline: none; }
+  .app.split .stocks-side > .resizer { display: block; right: -5px; }
+  .side:not(.sheet) > .resizer { display: block; left: -5px; }
+
   /* Sidebar */
-  .side { display: flex; flex-direction: column; background: var(--panel); border-left: 1px solid var(--line); min-height: 0;
+  .side { position: relative; display: flex; flex-direction: column; background: var(--panel); border-left: 1px solid var(--line); min-height: 0;
     touch-action: manipulation; user-select: none; -webkit-user-select: none; padding-right: env(safe-area-inset-right); }
   .top { display: flex; align-items: center; gap: 8px; padding: 12px 14px; border-bottom: 1px solid var(--line); }
   .sample-picker { padding: 8px 14px; border-bottom: 1px solid var(--line); }
@@ -199,7 +220,11 @@
   .footer[hidden] { display: none; }
   summary { display: flex; align-items: center; gap: 8px; padding: 8px 14px; cursor: pointer; font-weight: 600; list-style: none; user-select: none; }
   summary::-webkit-details-marker { display: none; }
-  summary::before { content: "▸"; color: var(--faint); font-size: 10px; transition: transform .15s; }
+  /* The fold's arrow: a drawn chevron, bright enough to read as a control. */
+  summary::before { content: ""; flex: none; width: 12px; height: 12px; background: var(--muted); transition: transform .15s, background .15s;
+    -webkit-mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 12 12'%3E%3Cpath d='M4.25 2.5 7.75 6l-3.5 3.5' fill='none' stroke='black' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E") center / contain no-repeat;
+    mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 12 12'%3E%3Cpath d='M4.25 2.5 7.75 6l-3.5 3.5' fill='none' stroke='black' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E") center / contain no-repeat; }
+  summary:hover::before { background: var(--fg); }
   details[open] summary::before { transform: rotate(90deg); }
   summary .switch { margin-left: auto; }
   .controls { display: grid; gap: 12px; padding: 4px 14px 14px 32px; }
@@ -404,9 +429,12 @@
 </head>
 <body>
 <div class="app" id="app">
+  <aside class="stocks-side" id="stocks-side" aria-label="Film and paper">
+    <div class="resizer" id="resize-left" role="separator" aria-orientation="vertical" tabindex="0" aria-label="Resize the film and paper sidebar" title="Drag to resize; double-click to reset"></div>
+  </aside>
   <main class="view" id="view">
     <div class="busy" id="busy"></div>
-    <a class="wordmark" id="brand" href="./" title="Back to all tools">negs</a>
+    <a class="wordmark" id="brand" href="./" title="Back to all tools">longnguyenit</a>
     <div class="empty" id="empty">
       <!-- Opening a photo comes first; the tour's invitation sits under it. -->
       <div class="empty-drop" id="empty-normal">
@@ -449,6 +477,7 @@
     </div>
   </main>
   <aside class="side" id="side">
+    <div class="resizer" id="resize-right" role="separator" aria-orientation="vertical" tabindex="0" aria-label="Resize the sidebar" title="Drag to resize; double-click to reset"></div>
     <div class="grabber" id="grabber" title="Drag to resize, or tap"></div>
     <div class="top">
       <button type="button" class="help-button" id="tutorial" aria-label="Start tutorial" title="Start tutorial">
@@ -517,7 +546,6 @@
     </nav>
     <div class="tour-status" id="tour-status" role="status" aria-live="polite" aria-atomic="true"></div>
     <div class="bottom" id="bottom" data-tab="stock">
-      <div class="row"><a class="hint" href="credits.html" target="_blank" rel="noopener">Credits &amp; source</a></div>
       <div id="engine-info" hidden>Starting…</div>
       <div class="hint" id="update" role="status" hidden><span id="update-text">A new version of Negs is ready.</span>
         <button class="link" id="update-reload" title="Reloads Negs; the photograph you have open closes">Reload</button></div>
@@ -579,6 +607,8 @@
       <label class="row" for="lang">Language <select id="lang" aria-describedby="lang-hint"><option value="en">English</option><option value="zh-CN">简体中文</option><option value="vi">Tiếng Việt</option></select></label>
       <p class="hint" id="lang-hint">The interface language. Negs reloads to apply it.</p>
     </div>
+    <!-- The licences' notices (GPL-3.0, CC BY-SA): kept reachable, here rather than in the sidebar. -->
+    <div class="setting"><a class="hint" href="credits.html" target="_blank" rel="noopener">Credits &amp; source</a></div>
   </form>
 </dialog>
 <dialog class="dialog" id="export-dialog" aria-labelledby="export-title">

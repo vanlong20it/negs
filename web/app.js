@@ -1050,6 +1050,48 @@ function developmentTime(which, path, id) {
 // Where a sidebar doesn't fit beside the photograph, the inspector is a
 // bottom sheet with a tab per section (index.html has the same query).
 const SHEET = matchMedia("(max-width: 899px) and (orientation: portrait), (max-width: 639px)");
+// Wide enough for film and paper's own sidebar beside the photograph.
+const SPLIT = matchMedia("(min-width: 1100px)");
+
+// A sidebar's width (--left or --right on .app), dragged from its inner edge
+// (`sign`: +1 when dragging right widens it), arrow keys, or double-click
+// for the default; remembered. The photograph keeps at least 360 px.
+function sizer(id, side, initial, sign) {
+  const handle = $(id), app = $("app");
+  const other = () => (side === "left" ? $("side") : $("stocks-side")).getBoundingClientRect().width;
+  let wanted = remembered(`${side}Width`, initial), width = wanted;
+  const apply = (w) => {
+    width = Math.round(Math.max(240, Math.min(520, innerWidth - other() - 360, w)));
+    app.style.setProperty(`--${side}`, `${width}px`);
+    handle.setAttribute("aria-valuenow", width);
+  };
+  apply(wanted);
+  handle.addEventListener("pointerdown", (ev) => {
+    if (ev.button !== 0) return;
+    ev.preventDefault();
+    handle.setPointerCapture(ev.pointerId);
+    handle.classList.add("dragging");
+    const x0 = ev.clientX, w0 = width;
+    const move = (e) => apply(w0 + sign * (e.clientX - x0));
+    const up = () => {
+      handle.removeEventListener("pointermove", move);
+      handle.classList.remove("dragging");
+      remember(`${side}Width`, (wanted = width));
+    };
+    handle.addEventListener("pointermove", move);
+    handle.addEventListener("pointerup", up, { once: true });
+    handle.addEventListener("pointercancel", up, { once: true });
+  });
+  handle.addEventListener("dblclick", () => { apply(initial); remember(`${side}Width`, (wanted = width)); });
+  handle.addEventListener("keydown", (ev) => {
+    const step = { ArrowLeft: -16, ArrowRight: 16 }[ev.key];
+    if (!step) return;
+    ev.preventDefault();
+    apply(width + sign * step);
+    remember(`${side}Width`, (wanted = width));
+  });
+  addEventListener("resize", () => apply(wanted));
+}
 // Prep comes before Stock, as it does before the film, but Stock opens first.
 const TABS = [...PREP_SECTIONS.map((s) => ({ id: sectionId(s), title: s.tab ?? s.title })), { id: "stock", title: "Stock" },
   ...[...SECTIONS, ...OUTPUT_SECTIONS].map((s) => ({ id: sectionId(s), title: s.tab ?? s.title }))]
@@ -1119,15 +1161,21 @@ function buildSheet() {
   const place = () => {
     // The Prep | Lab | Output panes are the sidebar's; the sheet shows a tab at a time.
     $("side").classList.toggle("sheet", SHEET.matches);
-    // Film and paper: pinned above the panes in the sidebar, as on the Mac,
-    // since they shape everything the panes adjust; the sheet's Stock tab.
-    SHEET.matches ? $("prep-sections").before(stocks) : $("panes").before(stocks);
+    // Film and paper: a sidebar of their own on the left where the screen
+    // is wide; else pinned above the panes, as on the Mac, since they shape
+    // everything the panes adjust; the sheet's Stock tab.
+    const split = !SHEET.matches && SPLIT.matches;
+    $("app").classList.toggle("split", split);
+    SHEET.matches ? $("prep-sections").before(stocks) : split ? $("stocks-side").append(stocks) : $("panes").before(stocks);
     if (folds) { folds.film.center(); folds.paper.center(); }
     SHEET.matches || short.matches ? $("scroll").append($("bottom")) : $("scroll").after($("bottom"));
     setSheet(sheet);
   };
   SHEET.addEventListener("change", place);
+  SPLIT.addEventListener("change", place);
   short.addEventListener("change", place);
+  sizer("resize-left", "left", 300, 1);
+  sizer("resize-right", "right", 320, -1);
   addEventListener("resize", () => drag || setSheet(sheet));
   place();
 
@@ -1418,6 +1466,7 @@ function cropMode() {
   const on = !!cropSession;
   $("view").classList.toggle("cropping", on);
   $("side").classList.toggle("cropping", on);
+  $("stocks-side").classList.toggle("cropping", on);
   $("crop").setAttribute("aria-pressed", on);
   for (const id of ["crop-cancel", "crop-done", "crop-inspector"]) $(id).hidden = !on;
   $("export").hidden = on;
