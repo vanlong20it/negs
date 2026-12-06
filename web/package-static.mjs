@@ -65,7 +65,8 @@ function files(dir) {
   });
 }
 const asset = (path) => ({
-  path: relative(output, path), bytes: statSync(path).size,
+  // URL paths: "/" even when packaged on Windows.
+  path: relative(output, path).replaceAll("\\", "/"), bytes: statSync(path).size,
   sha256: createHash("sha256").update(readFileSync(path)).digest("hex"),
 });
 // The service worker, with the hash of every file it keeps for offline use.
