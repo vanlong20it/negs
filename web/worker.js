@@ -17,8 +17,13 @@ let started, engine, wasm;
 // a fraction; later visits get it from the service worker at once).
 async function engineCode(url) {
   const res = await fetch(url);
-  const total = Number(res.headers.get("Content-Length"));
-  if (!res.ok || !res.body || !total) return res;
+  if (!res.ok || !res.body) return res;
+  // The body arrives decoded, so the total is the file's own size: a
+  // compressed response's length isn't (nginx gzips it, chunked); a package
+  // lists every file's size in build-info.json.
+  const total = res.headers.get("Content-Encoding") || !res.headers.get("Content-Length")
+    ? await packagedSize(url) : Number(res.headers.get("Content-Length"));
+  if (!total) return res;
   let loaded = 0, shown = 0;
   const counted = res.body.pipeThrough(new TransformStream({
     transform(chunk, out) {
@@ -28,6 +33,15 @@ async function engineCode(url) {
     },
   }));
   return new Response(counted, { headers: { "Content-Type": "application/wasm" } });
+}
+async function packagedSize(url) {
+  try {
+    const base = new URL("./", import.meta.url);
+    const { assets } = await (await fetch(new URL("build-info.json", base))).json();
+    return assets.find((a) => a.path === url.href.slice(base.href.length))?.bytes ?? 0;
+  } catch {
+    return 0; // the dev server's files, or no package: no progress shown
+  }
 }
 async function start(kind, threads, instance) {
   wasm = threads ? await import("./pkg-threads/index.js") : await import("./pkg/spektrafilm_wasm.js");
