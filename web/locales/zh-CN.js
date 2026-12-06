@@ -8,7 +8,7 @@ window.NEGS_I18N.dict = {
   // ---- 页面与空状态（index.html）----------------------------------------------
 
   "Negs — spektrafilm web app: free online film simulation": "Negs-将你的照片，盛于胶片之上：免费在线胶片模拟",
-  "Back to the Negs website": "回到 Negs",
+  "Back to all tools": "返回所有工具",
   "Drop to open": "打开照片",
   "Your photo, through film": "将你的照片，盛于胶片之上",
   "Negs simulates exposing film, developing it, and making a print. This quick tour shows how each stage shapes your photo. You can skip it or leave at any time.":
@@ -20,6 +20,7 @@ window.NEGS_I18N.dict = {
   "Your photo stays in your browser.": "照片将在这里显示",
   "Choose photo…": "选择照片…",
   "Try a sample photo": "试试示例照片",
+  "Loading the photo engine ({size}) · {percent}": "正在加载照片引擎（{size}）· {percent}",
 
   // ---- 主按钮与工具 --------------------------------------------------------------
 

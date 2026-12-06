@@ -50,10 +50,20 @@
   .photo { position: absolute; inset: 0; display: block; width: 100%; height: 100%; }
   .photo[hidden] { display: none; }
   /* Above the stage, which would otherwise take its buttons' clicks. */
-  .empty { position: relative; z-index: 1; text-align: center; color: var(--muted); padding: 24px; max-width: 360px; }
+  .empty { position: relative; z-index: 1; text-align: center; color: var(--muted); padding: 24px; max-width: 440px; box-sizing: border-box; width: 100%; }
   .empty h1 { font-size: 15px; font-weight: 600; color: var(--fg); margin: 0 0 4px; }
   .empty p { margin: 0 0 16px; }
   .empty .choices { display: flex; flex-wrap: wrap; justify-content: center; gap: 8px; }
+  .empty .btn { min-height: 44px; padding-inline: 16px; }
+  /* The drop target, drawn: a dashed frame says a photo can land here. */
+  .empty-drop { padding: 28px 20px 20px; border: 1.5px dashed #4a4744; border-radius: 12px; }
+  .empty-drop h1 { font-size: 20px; margin-bottom: 8px; }
+  .empty-drop .choices { margin-bottom: 16px; }
+  .empty .empty-note { margin: 0; font-size: 12px; color: var(--faint); }
+  .engine-load { margin: 12px 0 0 !important; padding-top: 8px; font-size: 12px; font-variant-numeric: tabular-nums;
+    background: linear-gradient(var(--accent), var(--accent)) top left / calc(var(--done, 0) * 100%) 2px no-repeat, linear-gradient(var(--line), var(--line)) top / 100% 2px no-repeat; }
+  .engine-load[hidden] { display: none; }
+  .empty .tutorial-invitation { margin-top: 16px; padding: 16px; border-radius: 12px; background: var(--panel); }
   /* --drop is the language's label for it (web/i18n.js sets it). */
   .view.dragging::after { content: var(--drop, "Drop to open"); position: absolute; z-index: 2; inset: 12px; display: grid; place-items: center;
     border: 2px dashed var(--accent); border-radius: 10px; background: rgb(22 22 22 / .8); color: var(--accent); font-size: 15px; }
@@ -153,7 +163,7 @@
   .stock-fold h3 { margin: 12px 0 6px; font-size: 11px; font-weight: 600; letter-spacing: .06em; text-transform: uppercase; color: var(--faint); }
   .stock-scroll { position: relative; }
   .side:not(.sheet) > .stock { flex: none; }
-  .side:not(.sheet) .stock-scroll { max-height: min(290px, 30vh); overflow-y: auto; overscroll-behavior: contain; margin-right: -8px; padding-right: 8px; }
+  .side:not(.sheet) .stock-scroll { max-height: min(420px, 42vh); overflow-y: auto; overscroll-behavior: contain; margin-right: -8px; padding-right: 8px; }
   .stock-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
   .stock-tile { display: grid; gap: 4px; min-width: 0; padding: 0; border: 0; background: none; color: var(--muted); font: inherit; font-size: 11px; text-align: left; cursor: pointer; }
   .stock-tile span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
@@ -274,6 +284,8 @@
   .btn:hover:not(:disabled) { border-color: var(--faint); }
   .btn.primary { background: var(--accent); border-color: var(--accent); color: #1b1b1b; font-weight: 600; }
   .btn:disabled { opacity: .5; cursor: default; }
+  /* Under the open-a-photo choices, the tour's start is a second choice, not a rival accent. */
+  .empty .tutorial-invitation .btn.primary { background: var(--field); border-color: var(--accent); color: var(--fg); }
   .hint { color: var(--faint); font-size: 11px; }
   .hint[hidden] { display: none; }
   .ctl > .hint:only-child { margin: 0; }
@@ -394,21 +406,23 @@
 <div class="app" id="app">
   <main class="view" id="view">
     <div class="busy" id="busy"></div>
-    <a class="wordmark" id="brand" href="./" title="Back to the Negs website">negs</a>
+    <a class="wordmark" id="brand" href="./" title="Back to all tools">negs</a>
     <div class="empty" id="empty">
-      <div class="tutorial-invitation" id="tutorial-invitation" hidden>
-        <h1>Your photo, through film</h1>
-        <p>Negs simulates exposing film, developing it, and making a print. This quick tour shows how each stage shapes your photo. You can skip it or leave at any time.</p>
-        <div class="choices"><button type="button" class="btn primary" id="start-tutorial">Start tutorial</button><button type="button" class="btn" id="dismiss-tutorial">Not now</button></div>
-      </div>
-      <div id="empty-normal" hidden>
+      <!-- Opening a photo comes first; the tour's invitation sits under it. -->
+      <div class="empty-drop" id="empty-normal">
         <h1>Open a photograph</h1>
         <p>A camera RAW, JPEG, PNG or TIFF. Drop it here, or choose one.</p>
-        <p>Your photo stays in your browser.</p>
         <div class="choices">
           <button class="btn primary" id="open-empty">Choose photo…</button>
           <button class="btn" id="open-sample">Try a sample photo</button>
         </div>
+        <p class="empty-note">Your photo stays in your browser.</p>
+        <p class="engine-load" id="engine-load" role="status" hidden></p>
+      </div>
+      <div class="tutorial-invitation" id="tutorial-invitation" hidden>
+        <h1>Your photo, through film</h1>
+        <p>Negs simulates exposing film, developing it, and making a print. This quick tour shows how each stage shapes your photo. You can skip it or leave at any time.</p>
+        <div class="choices"><button type="button" class="btn primary" id="start-tutorial">Start tutorial</button><button type="button" class="btn" id="dismiss-tutorial">Not now</button></div>
       </div>
     </div>
     <div class="stage" id="stage"><canvas class="photo" id="canvas" hidden></canvas><canvas class="photo crop-overlay" id="crop-overlay" aria-label="Drag crop corners or edges to resize; drag inside to move" hidden></canvas></div>
@@ -562,7 +576,7 @@
       <p class="hint" id="engine-hint">WebGPU uses the graphics chip and is much faster. CPU works without it.</p>
     </div>
     <div class="setting">
-      <label class="row" for="lang">Language <select id="lang" aria-describedby="lang-hint"><option value="en">English</option><option value="zh-CN">简体中文</option></select></label>
+      <label class="row" for="lang">Language <select id="lang" aria-describedby="lang-hint"><option value="en">English</option><option value="zh-CN">简体中文</option><option value="vi">Tiếng Việt</option></select></label>
       <p class="hint" id="lang-hint">The interface language. Negs reloads to apply it.</p>
     </div>
   </form>

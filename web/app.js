@@ -76,7 +76,8 @@ function startHost(engineKind) {
     for (const [, [, reject]] of pending) reject(error);
     pending.clear();
   };
-  worker.onmessage = ({ data: { id, result, error, code, crashed } }) => {
+  worker.onmessage = ({ data: { id, result, error, code, crashed, progress, bytes } }) => {
+    if (progress !== undefined) return instance === instances && engineLoading(progress, bytes);
     if (!pending.has(id)) return;
     if (crashed) {
       // The panic's message follows on the channel; wait for it briefly.
@@ -114,6 +115,16 @@ function startHost(engineKind) {
   return { call, ready, kill };
 }
 
+// The engine's download (web/worker.js), under the empty view's choices:
+// a first visit waits on about 11 MB. null hides it once the engine runs.
+function engineLoading(fraction, bytes) {
+  const line = $("engine-load");
+  line.hidden = fraction == null || fraction >= 1;
+  if (line.hidden) return;
+  line.textContent = tr("Loading the photo engine ({size}) · {percent}", { size: `${Math.round(bytes / 2 ** 20)} MB`, percent: `${Math.floor(fraction * 100)}%` });
+  line.style.setProperty("--done", fraction);
+}
+
 async function startEngine(engineKind) {
   // Safari versions without WebGPU cannot start this backend. Keep the
   // working CPU engine and its decoded RAW instead of allocating another
@@ -131,6 +142,7 @@ async function startEngine(engineKind) {
   host = startHost(kind);
   try {
     const info = await host.ready;
+    engineLoading(null);
     minScale = kind === "gpu" ? 0.25 : 0.15;
     interactiveScale = Math.max(interactiveScale, minScale);
     $("engine-info").textContent = tr(info.threads > 1 ? "{backend} · {n} threads" : "{backend} · 1 thread", { backend: info.backend, n: info.threads });
@@ -1994,7 +2006,8 @@ const previewStats = [];
 let folds = null;
 
 function buildPreviews() {
-  const opened = remembered("stockFolds", {});
+  // Never toggled: the film grid starts open, so the previews are found.
+  const opened = remembered("stockFolds", { film: true });
   const fold = (which, title, groups, choose, search) => {
     const f = Stocks.foldout(title, groups, (id) => { choose(id); sync(); schedule("settled"); }, refreshPreviews, !!opened[which],
       favorites(which), (ids) => { remember(favoritesKey(which), ids); fillFavorites(which); }, search);

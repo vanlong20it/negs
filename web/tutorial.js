@@ -108,7 +108,7 @@ export function createTutorial(adapter) {
   }
   function invite() {
     invitation.hidden = known || suppressed || adapter.launchIntent();
-    normal.hidden = !invitation.hidden;
+    normal.hidden = false; // opening a photo stays first, the invitation under it
     root.classList.toggle("tutorial-welcome", !invitation.hidden);
   }
   function viewportChanged() {

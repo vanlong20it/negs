@@ -12,9 +12,26 @@ import { threadPool } from "./pool.js";
 const pool = threadPool();
 
 let started, engine, wasm;
+// The engine's code, about 11 MB: fetched here, still compiled as it streams,
+// so the page can show its download on a first visit ({ progress } messages,
+// a fraction; later visits get it from the service worker at once).
+async function engineCode(url) {
+  const res = await fetch(url);
+  const total = Number(res.headers.get("Content-Length"));
+  if (!res.ok || !res.body || !total) return res;
+  let loaded = 0, shown = 0;
+  const counted = res.body.pipeThrough(new TransformStream({
+    transform(chunk, out) {
+      loaded += chunk.byteLength;
+      if (loaded - shown > total / 50 || loaded === total) postMessage({ progress: loaded / total, bytes: total }), shown = loaded;
+      out.enqueue(chunk);
+    },
+  }));
+  return new Response(counted, { headers: { "Content-Type": "application/wasm" } });
+}
 async function start(kind, threads, instance) {
   wasm = threads ? await import("./pkg-threads/index.js") : await import("./pkg/spektrafilm_wasm.js");
-  await wasm.default();
+  await wasm.default({ module_or_path: await engineCode(new URL(threads ? "./pkg-threads/index_bg.wasm" : "./pkg/spektrafilm_wasm_bg.wasm", import.meta.url)) });
   wasm.setInstance(instance);
   if (threads) await pool.start(wasm, navigator.hardwareConcurrency);
   engine = client(wasm, kind);

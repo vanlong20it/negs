@@ -9,7 +9,7 @@
 // web/checks/i18n.test.mjs checks every key against them.
 window.NEGS_I18N = (function () {
   // Languages with a dictionary in web/locales/, and their fallbacks.
-  const LANGS = { "zh-CN": "en" };
+  const LANGS = { "zh-CN": "en", vi: "en" };
   // The Settings switch keeps its choice as remember() writes it (JSON); a
   // hand-set raw string works too.
   let saved = null;
@@ -34,12 +34,15 @@ window.NEGS_I18N = (function () {
     url.searchParams.delete("lang");
     try { history.replaceState(history.state, "", url.pathname + url.search + url.hash); } catch {}
   }
+  // Hosted at longnguyenit.com/tools/film-editor/: the site's own language
+  // choice (its NEXT_LOCALE cookie, vi or en) comes before the browser's.
+  const site = /(?:^|;\s*)NEXT_LOCALE=(vi|en)(?:;|$)/.exec(document.cookie)?.[1];
   const nav = (navigator.languages?.[0] ?? navigator.language ?? "en").toLowerCase();
-  const wanted = saved ?? (nav.startsWith("zh") ? "zh-CN" : "en");
+  const wanted = saved ?? site ?? (nav.startsWith("zh") ? "zh-CN" : nav.startsWith("vi") ? "vi" : "en");
   const lang = known(wanted) ? wanted : "en";
   const state = { lang, dict: null };
-  // The website in each language, for the wordmark's link back to it.
-  const HOME = { "zh-CN": "/zh/" };
+  // The site's tools page in each language, for the wordmark's link back to it.
+  const HOME = { en: "/en/tools", vi: "/vi/tools", "zh-CN": "/en/tools" };
 
   // The dictionary's value for `text`, or the text itself (English): what
   // every string passes through, here and in the modules' tr(). `params`
@@ -59,6 +62,10 @@ window.NEGS_I18N = (function () {
   // parsed (the script at its end): whole text nodes and whole attribute
   // values only — the dictionary holds the sources' exact strings.
   state.translate = () => {
+    // The wordmark goes back to the site's tools in the same language (app.js's
+    // leave confirmation follows its href too).
+    const brand = document.getElementById("brand");
+    if (brand) brand.setAttribute("href", HOME[lang] ?? HOME.en);
     if (lang === "en" || !state.dict) return;
     document.documentElement.lang = lang;
     const walker = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT);
@@ -73,10 +80,6 @@ window.NEGS_I18N = (function () {
       }
     }
     if (state.dict[document.title]) document.title = state.dict[document.title];
-    // The wordmark goes back to the website in the same language (app.js's
-    // leave confirmation follows its href too).
-    const brand = document.getElementById("brand");
-    if (brand && HOME[lang]) brand.setAttribute("href", HOME[lang]);
     // The CSS content label (index.html .view.dragging::after) reads this.
     const drop = state.dict["Drop to open"];
     if (drop) document.documentElement.style.setProperty("--drop", JSON.stringify(drop));
